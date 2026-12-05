@@ -1,0 +1,33 @@
+# Git related
+.git/
+.gitignore
+
+# ENV and secrets
+.env.*
+.env
+*.env
+
+# Temp files
+.tmp/
+tmp/
+temp/
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+bin/
+dist/
+
+# Logs and local databases
+*.log
+logs/
+*.db
+*.sqlite*
+
+# Bulk imports
+data/bulk-tax-documents/
+
+# Runtime uploads
+data/uploads/*
+!data/uploads/mystery-shack-tax-exemption.pdf
