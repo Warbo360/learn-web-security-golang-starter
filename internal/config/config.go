@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/joho/godotenv"
 )
 
 const (
@@ -43,11 +46,19 @@ type AttackerLabConfig struct {
 }
 
 func Load(workingDirectory string) (Config, error) {
-	return Parse(processEnvironment(), workingDirectory)
+	mergedMap, err := mergeEnv(workingDirectory)
+	if err != nil {
+		return Config{}, err
+	}
+	return Parse(mergedMap, workingDirectory)
 }
 
 func LoadAttackerLab(workingDirectory string) (AttackerLabConfig, error) {
-	return ParseAttackerLab(processEnvironment())
+	mergedMap, err := mergeEnv(workingDirectory)
+	if err != nil {
+		return AttackerLabConfig{}, err
+	}
+	return ParseAttackerLab(mergedMap)
 }
 
 func Parse(environment map[string]string, workingDirectory string) (Config, error) {
@@ -78,8 +89,13 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 		databasePath = filepath.Join(workingDirectory, "data", defaultDatabaseFilename)
 	}
 
+	apiKey, err := requireEnvironmentVariable(environment, "PAWPAL_API_KEY")
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
-		PawPalAPIKey:               "bs_test_pawpal_starter_key",
+		PawPalAPIKey:               apiKey,
 		AppOrigin:                  appOrigin,
 		Port:                       port,
 		DatabasePath:               databasePath,
@@ -219,4 +235,41 @@ func normalizeEncryptionVersion(version string) (string, error) {
 		}
 	}
 	return normalized, nil
+}
+
+func requireEnvironmentVariable(env map[string]string, name string) (string, error) {
+	value := env[name]
+	if value == "" {
+		return "", fmt.Errorf("missing required environment variable: %s", name)
+	}
+	return value, nil
+}
+
+func LoadEnv(workingDirectory string) (map[string]string, error) {
+	path := filepath.Join(workingDirectory, ".env")
+	info, err := os.Stat(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return make(map[string]string), nil
+		}
+		return nil, fmt.Errorf("error inspecting config file: %w", err)
+	}
+	if info.IsDir() {
+		return make(map[string]string), nil
+	}
+	environment, err := godotenv.Read(path)
+	if err != nil {
+		return nil, fmt.Errorf("error reading config file: %w", err)
+	}
+	return environment, nil
+}
+
+func mergeEnv(workingDirectory string) (map[string]string, error) {
+	fileMap, err := LoadEnv(workingDirectory)
+	if err != nil {
+		return nil, err
+	}
+	envMap := processEnvironment()
+	maps.Copy(fileMap, envMap)
+	return fileMap, nil
 }

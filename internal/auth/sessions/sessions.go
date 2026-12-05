@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"net/url"
 	"time"
@@ -37,8 +38,11 @@ func RequireWithReturnTo(responseWriter http.ResponseWriter, request *http.Reque
 	return accounts.CurrentSession{}, false, nil
 }
 
-func CSRFTokensMatch(_, _ string) bool {
-	return true
+func CSRFTokensMatch(sessionToken, sessionStore string) bool {
+	expectedBytes := []byte(sessionToken)
+	actualBytes := []byte(sessionStore)
+	match := subtle.ConstantTimeCompare(expectedBytes, actualBytes)
+	return match == 1
 }
 
 func HasRecentAuthentication(current accounts.CurrentSession, now time.Time) bool {
