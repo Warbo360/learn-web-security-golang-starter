@@ -26,6 +26,8 @@ const (
 	MaxPublicProductResults    = 50
 	activeEncryptionVersionEnv = "DATA_ENCRYPTION_ACTIVE_VERSION"
 	encryptionKeyEnvPrefix     = "DATA_ENCRYPTION_KEY_"
+	decodedSigningKeyLength    = 32
+	encodedSigningKeyLength    = decodedSigningKeyLength * 2 // two hex digits per byte for this
 )
 
 type Config struct {
@@ -39,6 +41,7 @@ type Config struct {
 	MaxPublicProductResults    int
 	ActiveEncryptionKeyVersion string
 	EncryptionKeys             map[string][32]byte
+	DownloadSigningKey         [decodedSigningKeyLength]byte
 }
 
 type AttackerLabConfig struct {
@@ -62,6 +65,18 @@ func LoadAttackerLab(workingDirectory string) (AttackerLabConfig, error) {
 }
 
 func Parse(environment map[string]string, workingDirectory string) (Config, error) {
+	apiKey, err := requireEnvironmentVariable(environment, "PAWPAL_API_KEY")
+	if err != nil {
+		return Config{}, err
+	}
+	downloadSigningKey := environment["DOWNLOAD_SIGNING_KEY"]
+	if len(downloadSigningKey) != encodedSigningKeyLength {
+		return Config{}, errors.New("DOWNLOAD_SIGNING_KEY is invalid")
+	}
+	decodedSigningKey, err := hex.DecodeString(downloadSigningKey)
+	if err != nil {
+		return Config{}, fmt.Errorf("error decoding DOWNLOAD_SIGNING_KEY: %w", err)
+	}
 	port, err := parseNonNegativeInteger(valueOrDefault(environment, "PORT", strconv.Itoa(defaultPort)), "PORT")
 	if err != nil {
 		return Config{}, err
@@ -89,11 +104,6 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 		databasePath = filepath.Join(workingDirectory, "data", defaultDatabaseFilename)
 	}
 
-	apiKey, err := requireEnvironmentVariable(environment, "PAWPAL_API_KEY")
-	if err != nil {
-		return Config{}, err
-	}
-
 	return Config{
 		PawPalAPIKey:               apiKey,
 		AppOrigin:                  appOrigin,
@@ -105,6 +115,7 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 		MaxPublicProductResults:    MaxPublicProductResults,
 		ActiveEncryptionKeyVersion: activeEncryptionKeyVersion,
 		EncryptionKeys:             encryptionKeys,
+		DownloadSigningKey:         [decodedSigningKeyLength]byte(decodedSigningKey),
 	}, nil
 }
 
