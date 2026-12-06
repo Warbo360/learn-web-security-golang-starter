@@ -21,6 +21,7 @@ const (
 	defaultAttackerLabPort     = 4040
 	defaultAppOrigin           = "http://localhost:3030"
 	defaultDatabaseFilename    = "bearly-secure.sqlite"
+	defaultTrustProxyHops      = 0
 	MaxRequestBodyBytes        = 32 * 1024
 	MaxUploadBytes             = 1024 * 1024
 	MaxPublicProductResults    = 50
@@ -42,6 +43,7 @@ type Config struct {
 	ActiveEncryptionKeyVersion string
 	EncryptionKeys             map[string][32]byte
 	DownloadSigningKey         [decodedSigningKeyLength]byte
+	TrustedProxyHops           int
 }
 
 type AttackerLabConfig struct {
@@ -68,6 +70,10 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 	apiKey, err := requireEnvironmentVariable(environment, "PAWPAL_API_KEY")
 	if err != nil {
 		return Config{}, err
+	}
+	proxyHops, err := parseNonNegativeInteger(valueOrDefault(environment, "TRUST_PROXY_HOPS", strconv.Itoa(defaultTrustProxyHops)), "TRUST_PROXY_HOPS")
+	if err != nil {
+		return Config{}, fmt.Errorf("error parsing TRUST_PROXY_HOPS: %w", err)
 	}
 	downloadSigningKey := environment["DOWNLOAD_SIGNING_KEY"]
 	if len(downloadSigningKey) != encodedSigningKeyLength {
@@ -116,6 +122,7 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 		ActiveEncryptionKeyVersion: activeEncryptionKeyVersion,
 		EncryptionKeys:             encryptionKeys,
 		DownloadSigningKey:         [decodedSigningKeyLength]byte(decodedSigningKey),
+		TrustedProxyHops:           proxyHops,
 	}, nil
 }
 
